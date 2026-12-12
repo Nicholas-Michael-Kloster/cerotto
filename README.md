@@ -1,5 +1,7 @@
 # CEROTTO
 
+![](https://komarev.com/ghpvc/?username=Ablation-Tool&color=grey)
+
 CEROTTO investigates attacks involving autonomous AI agents and sandbox escapes. It connects user requests, agent tool calls, model forecasts, operating-system activity, encrypted-vault events, and disk evidence. Incident responders can reconstruct what happened and verify conclusions against retained records.
 
 CEROTTO GEM is the native graphical workbench. It is a desktop application built with GTK3, the Linux UI toolkit used by GNOME applications, not a web page. It shows investigation timelines, defense events, vault activity, and accessible-volume charts. It can also embed the user's own AI command-line agent in a terminal inside the window.
