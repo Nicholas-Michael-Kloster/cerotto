@@ -15,6 +15,8 @@ WORKSPACE = ROOT.parent
 
 class AutonomyCase(unittest.TestCase):
     def test_shared_full_autonomy_engine(self):
+        if not (WORKSPACE / "Zoe-Autonomy" / "src" / "zoe_autonomy" / "cli.py").is_file():
+            self.skipTest("sibling Zoe-Autonomy checkout unavailable")
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "profile.json"
             environment = os.environ.copy()

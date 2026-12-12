@@ -2,7 +2,7 @@ CC ?= cc
 BUILD_DIR ?= build
 TARGET := $(BUILD_DIR)/cerotto
 
-CPPFLAGS += -D_FILE_OFFSET_BITS=64 -D_POSIX_C_SOURCE=200809L -Isrc -Ivendor/sqlite -Ivendor/cjson
+CPPFLAGS += -D_FILE_OFFSET_BITS=64 -D_POSIX_C_SOURCE=200809L -D_XOPEN_SOURCE=700 -Isrc -Ivendor/sqlite -Ivendor/cjson
 CFLAGS ?= -O2 -g
 CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror
 LDLIBS += -lm
