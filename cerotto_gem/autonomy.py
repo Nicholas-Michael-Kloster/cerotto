@@ -11,7 +11,13 @@ ROOT = Path(__file__).resolve().parents[1]
 def main(argv=None):
     arguments = list(sys.argv[1:] if argv is None else argv) or ["run"]
     workspace = ROOT.parent
-    zoe_root = Path(os.environ.get("ZOE_ROOT", workspace / "zoe")).expanduser().resolve()
+    if "ZOE_ROOT" in os.environ:
+        zoe_root = Path(os.environ["ZOE_ROOT"]).expanduser().resolve()
+    else:
+        zoe_root = next(
+            (candidate.resolve() for candidate in (workspace / "Zoe", workspace / "zoe") if (candidate / "guiai-lab").is_dir()),
+            (workspace / "zoe").resolve(),
+        )
     engine_root = Path(os.environ.get("ZOE_AUTONOMY_ROOT", workspace / "Zoe-Autonomy")).expanduser().resolve()
     source = engine_root / "src"
     if not (zoe_root / "guiai-lab").is_dir() or not (source / "zoe_autonomy" / "cli.py").is_file():

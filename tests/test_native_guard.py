@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -39,11 +40,11 @@ class NativeGuardTests(unittest.TestCase):
         return result
 
     def event_count(self):
-        with sqlite3.connect(self.db) as connection:
+        with closing(sqlite3.connect(self.db)) as connection:
             return connection.execute("select count(*) from events").fetchone()[0]
 
     def guard_records(self, action_id):
-        with sqlite3.connect(self.db) as connection:
+        with closing(sqlite3.connect(self.db)) as connection:
             return connection.execute(
                 "select event_type,details_json,source_id,prompt_id from events where tool_call_id=? order by id",
                 (action_id,),
@@ -112,7 +113,7 @@ class NativeGuardTests(unittest.TestCase):
         self.assertEqual([entry["accessible_volume"] for entry in measurement["threshold_sweep"]], [5, 4, 3, 2, 1, 0])
         packed = b"".join(struct.pack("<d", value) for value in PROBABILITIES)
         self.assertEqual(measurement["probability_values_sha256"], hashlib.sha256(packed).hexdigest())
-        with sqlite3.connect(self.db) as connection:
+        with closing(sqlite3.connect(self.db)) as connection:
             source = connection.execute(
                 "select kind,origin_path,sha256 from evidence_sources where id=?", (records[0][2],),
             ).fetchone()

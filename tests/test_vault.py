@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import base64
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
@@ -192,7 +193,7 @@ class VaultTests(CerottoCommand, unittest.TestCase):
         while time.monotonic() < deadline:
             if process.poll() is not None:
                 self.fail(f"watcher exited early: {process.stderr.read()}")
-            with sqlite3.connect(self.db) as connection:
+            with closing(sqlite3.connect(self.db)) as connection:
                 if connection.execute("select count(*) from events where event_type='sensor.ready'").fetchone()[0]:
                     return process
             time.sleep(0.02)

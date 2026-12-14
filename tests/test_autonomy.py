@@ -17,13 +17,27 @@ class AutonomyCase(unittest.TestCase):
     def test_shared_full_autonomy_engine(self):
         if not (WORKSPACE / "Zoe-Autonomy" / "src" / "zoe_autonomy" / "cli.py").is_file():
             self.skipTest("sibling Zoe-Autonomy checkout unavailable")
+        resolved_zoe = next(
+            (
+                candidate.resolve()
+                for candidate in (WORKSPACE / "Zoe", WORKSPACE / "zoe")
+                if (candidate / "guiai-lab" / "guiai" / "gem" / "cog.py").is_file()
+            ),
+            None,
+        )
+        if resolved_zoe is None:
+            env_zoe = os.environ.get("ZOE_ROOT")
+            if env_zoe and (Path(env_zoe).expanduser() / "guiai-lab" / "guiai" / "gem" / "cog.py").is_file():
+                resolved_zoe = Path(env_zoe).expanduser().resolve()
+        if resolved_zoe is None:
+            self.skipTest("sibling Zoe checkout with guiai-lab unavailable")
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "profile.json"
             environment = os.environ.copy()
             environment.update({
                 "PYTHONPATH": str(ROOT),
                 "PYTHONDONTWRITEBYTECODE": "1",
-                "ZOE_ROOT": str(WORKSPACE / "zoe"),
+                "ZOE_ROOT": str(resolved_zoe),
                 "ZOE_AUTONOMY_ROOT": str(WORKSPACE / "Zoe-Autonomy"),
             })
             for arguments in (["run", "--output", str(output)], ["verify", str(output)]):
