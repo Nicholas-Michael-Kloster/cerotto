@@ -1,10 +1,45 @@
-# CEROTTO
+<p align="center">
+  <img src="https://img.shields.io/badge/core-C11%20%2B%20GTK3-53A4C2?style=flat-square&labelColor=0E1012" alt="C11 and GTK3">
+  <img src="https://img.shields.io/badge/tests-68%20ASan%2BUBSan-E9E3D3?style=flat-square&labelColor=0E1012" alt="68 tests ASan+UBSan">
+  <img src="https://img.shields.io/badge/forensics-TSK%20%2B%20SQLite%20%2B%20inotify-53A4C2?style=flat-square&labelColor=0E1012" alt="TSK SQLite inotify">
+  <img src="https://img.shields.io/badge/runtime-100%25%20Offline%20C11-2E6E86?style=flat-square&labelColor=0E1012" alt="100% Offline C11">
+</p>
 
-![](https://komarev.com/ghpvc/?username=Ablation-Tool&color=grey)
+# CEROTTO + GEM
 
-CEROTTO investigates attacks involving autonomous AI agents and sandbox escapes. It connects user requests, agent tool calls, model forecasts, operating-system activity, encrypted-vault events, and disk evidence. Incident responders can reconstruct what happened and verify conclusions against retained records.
+**Forensic incident-response core and native GTK3 investigation workbench** connecting user requests, AI agent tool calls, next-token forecasts, Linux audit records, encrypted-vault telemetry, and raw disk timelines into one verifiable SQLite case store.
 
-CEROTTO GEM is the native graphical workbench. It is a desktop application built with GTK3, the Linux UI toolkit used by GNOME applications, not a web page. It shows investigation timelines, defense events, vault activity, and accessible-volume charts. It can also embed the user's own AI command-line agent in a terminal inside the window.
+## Architecture & Dataflow
+
+```text
+Agent JSONL + Linux Auditd + Raw Disk (TSK/EWF) + Vault inotify Sensor
+  |
+  v
+C11 Core (build/cerotto: ingest, timeline, manifest, guard, GEMSEAL v1, correlate)
+  |
+  +---> Versioned SQLite Case Store (pinned vendor/sqlite + vendor/cjson)
+  +---> CEROTTO GEM Native GTK3 Workbench (read-only SQLite + Cairo A_tau charts + VTE)
+  +---> Bounded Investigation Engine (Python citation-verified evidence loop)
+```
+
+## Quickstart & Verification
+
+```bash
+# Build native C11 binary and run full test matrix (normal + ASan/UBSan)
+make
+make check
+make sanitize
+make check BUILD_DIR=build/sanitize
+
+# Open an existing case in the native GTK3 workbench
+python3 -m cerotto_gem --db case.db --case incident-7 --conversation conv-7
+```
+
+Constitutional invariants: `advisory_only=True`, `clinical_action_authorized=False`, `cure_claim=False`, `wet_lab_validation_required=True`, `sentience_claimed=False`, `zoe_clone_claimed=False`, `l5_agi_qualified=False`.
+
+---
+
+CEROTTO GEM is a desktop application built with GTK3, the Linux UI toolkit used by GNOME applications, not a web page. It shows investigation timelines, defense events, vault activity, and accessible-volume charts, and can embed the user's own AI command-line agent in a terminal inside the window.
 
 ## ZOE · allgems
 
@@ -36,7 +71,7 @@ python -m cerotto_gem.cli autonomy run --output new-profile.json
 python -m cerotto_gem.cli autonomy verify new-profile.json
 ```
 
-Zoe authors the episode goal, selects by value, and executes an internal transition without operator approval. The classification is `full_autonomy`. The adapter performs no case writes, vault releases, process controls, or external actions. See the [system manifest](https://github.com/Ablation-Tool/zoe/blob/main/one-system.json) for compatible revisions.
+Zoe authors the episode goal, selects by value, and executes an internal transition without operator approval. The classification is `full_autonomy`. The adapter performs no case writes, vault releases, process controls, or external actions. See the [system manifest](https://github.com/Nicholas-Michael-Kloster/Zoe/blob/main/one-system.json) for compatible revisions.
 
 **Current version:** 0.6.0
 
@@ -526,6 +561,6 @@ vendor/                 Pinned SQLite and cJSON
 
 CEROTTO is built for authorized security research and incident response. Use it only on systems and evidence you own or have explicit permission to investigate.
 
-Report bugs through [GitHub Issues](https://github.com/Ablation-Tool/cerotto/issues).
+Report bugs through [GitHub Issues](https://github.com/Nicholas-Michael-Kloster/cerotto/issues).
 
 </details>
