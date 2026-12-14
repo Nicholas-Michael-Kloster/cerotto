@@ -40,7 +40,7 @@ static int transform_candidate(crack_state *state, const unsigned char *candidat
             ++state->skipped;
             return 0;
         }
-        memset(state->recovered_key, 0, AF_GEMSEAL_KEY_SIZE);
+        af_crypto_zero(state->recovered_key, AF_GEMSEAL_KEY_SIZE);
         memcpy(state->recovered_key, candidate, length);
     } else if (strcmp(mode, "raw") == 0) {
         if (length != AF_GEMSEAL_KEY_SIZE) {
@@ -94,9 +94,11 @@ static int finish(crack_state *state, const char *mode) {
         !cJSON_AddBoolToObject(root, "found", state->found) ||
         !cJSON_AddStringToObject(root, "candidate_hex", state->found ? candidate_hex : "") ||
         !cJSON_AddStringToObject(root, "scope", "weak_manual_key_derivation_only_not_generic_chacha20_attack")) {
+        af_crypto_zero(candidate_hex, sizeof(candidate_hex));
         cJSON_Delete(root);
         return 2;
     }
+    af_crypto_zero(candidate_hex, sizeof(candidate_hex));
     if (state->found && state->options->output_path) {
         if (af_gemseal_decrypt_file(state->recovered_key, state->options->input_path,
                                     state->options->output_path) != 0) {
@@ -223,5 +225,6 @@ int af_vault_crack(const af_vault_options *options, const char *kind) {
     }
     af_gemseal_challenge_free(&state.challenge);
     af_crypto_zero(state.recovered_key, sizeof(state.recovered_key));
+    af_crypto_zero(state.candidate_display, sizeof(state.candidate_display));
     return result;
 }

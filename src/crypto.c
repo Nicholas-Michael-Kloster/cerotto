@@ -14,6 +14,23 @@ void af_crypto_zero(void *data, size_t length) {
     }
 }
 
+int af_crypto_equal(const void *left, const void *right, size_t length) {
+    const volatile unsigned char *a = left;
+    const volatile unsigned char *b = right;
+    unsigned char diff = 0;
+    size_t index;
+    if (length == 0) {
+        return 1;
+    }
+    if (!a || !b) {
+        return 0;
+    }
+    for (index = 0; index < length; ++index) {
+        diff |= (unsigned char)(a[index] ^ b[index]);
+    }
+    return diff == 0;
+}
+
 static int random_fallback(void *data, size_t length) {
     int descriptor = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
     unsigned char *cursor = data;
@@ -83,6 +100,7 @@ static void hmac_sha256(const unsigned char *key, size_t key_length,
             goto cleanup;
         }
     }
+    af_crypto_zero(input.data, input.len);
     af_buf_free(&input);
     af_buf_init(&input);
     if (af_buf_append(&input, key_block, sizeof(key_block)) != 0) {
@@ -99,6 +117,7 @@ static void hmac_sha256(const unsigned char *key, size_t key_length,
         }
     }
 cleanup:
+    af_crypto_zero(input.data, input.len);
     af_buf_free(&input);
     af_crypto_zero(key_block, sizeof(key_block));
     af_crypto_zero(key_digest, sizeof(key_digest));
@@ -119,6 +138,7 @@ void af_hkdf_sha256(const unsigned char *key, size_t key_length,
             hmac_sha256(prk, sizeof(prk), (const unsigned char *)input.data, input.len, output);
         }
     }
+    af_crypto_zero(input.data, input.len);
     af_buf_free(&input);
     af_crypto_zero(prk, sizeof(prk));
 }
@@ -394,8 +414,9 @@ int af_chacha20_poly1305_encrypt(const unsigned char key[32], const unsigned cha
                                  unsigned char *ciphertext, unsigned char tag[16]) {
     unsigned char block[64];
     poly1305_context poly;
-    if ((!plaintext && plaintext_length) || (!ciphertext && plaintext_length) ||
-        (!aad && aad_length) || !tag) {
+    if (!key || !nonce || (!plaintext && plaintext_length) || (!ciphertext && plaintext_length) ||
+        (!aad && aad_length) || !tag ||
+        (uint64_t)plaintext_length > ((uint64_t)UINT32_MAX - 1U) * 64U) {
         return -1;
     }
     chacha20_block(key, nonce, 0, block);
@@ -413,21 +434,17 @@ int af_chacha20_poly1305_decrypt(const unsigned char key[32], const unsigned cha
                                  unsigned char tag[16], unsigned char *plaintext) {
     unsigned char block[64];
     unsigned char expected[16];
-    unsigned char difference = 0;
     poly1305_context poly;
-    size_t index;
-    if ((!ciphertext && ciphertext_length) || (!plaintext && ciphertext_length) ||
-        (!aad && aad_length) || !tag) {
+    if (!key || !nonce || (!ciphertext && ciphertext_length) || (!plaintext && ciphertext_length) ||
+        (!aad && aad_length) || !tag ||
+        (uint64_t)ciphertext_length > ((uint64_t)UINT32_MAX - 1U) * 64U) {
         return -1;
     }
     chacha20_block(key, nonce, 0, block);
     poly1305_init(&poly, block);
     aead_mac(&poly, aad, aad_length, ciphertext, ciphertext_length);
     poly1305_finish(&poly, expected);
-    for (index = 0; index < sizeof(expected); ++index) {
-        difference |= expected[index] ^ tag[index];
-    }
-    if (difference) {
+    if (!af_crypto_equal(expected, tag, sizeof(expected))) {
         af_crypto_zero(block, sizeof(block));
         af_crypto_zero(expected, sizeof(expected));
         return -1;

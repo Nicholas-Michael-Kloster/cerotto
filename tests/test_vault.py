@@ -312,6 +312,22 @@ class VaultTests(CerottoCommand, unittest.TestCase):
         self.assertEqual(details["source_detail"]["cleanup_result"], "modified_retained")
         self.assertEqual(details["source_detail"]["residual_plaintext"], "true")
 
+    def test_malformed_release_row_fails_closed_without_crash(self):
+        self.init_vault()
+        _, approval = self.release("malformed.bin", approved=True)
+        connection = self.database(self.db)
+        connection.execute(
+            "UPDATE events SET details_json = ? WHERE event_type = 'release.approved'",
+            (json.dumps({"source_detail": {"release_id": approval["release_id"]}}),),
+        )
+        connection.commit()
+        result = self.cli(
+            "vault", "cleanup", "--db", self.db, "--case", "incident-7",
+            "--release-id", approval["release_id"], "--approve", "--host", "agent-vm-1",
+            expected=1,
+        )
+        self.assertIn("missing required destination", result.stderr)
+
     def test_response_preserves_evidence_then_suspends_and_resumes(self):
         self.init_vault()
         target = self.database(self.db).execute(

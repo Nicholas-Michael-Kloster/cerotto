@@ -1,4 +1,5 @@
 #include "analyze.h"
+#include "crypto.h"
 #include "process.h"
 #include "util.h"
 
@@ -52,7 +53,7 @@ static int config_append_quoted(af_buffer *config, const char *name, const char 
 static int write_temporary_payload(const char *data, size_t length, char path[128]) {
     int descriptor;
     size_t offset = 0;
-    strcpy(path, "/tmp/cerotto-XXXXXX");
+    snprintf(path, 128, "/tmp/cerotto-XXXXXX");
     descriptor = mkstemp(path);
     if (descriptor < 0) {
         return -1;
@@ -254,8 +255,10 @@ static int transport(const char *endpoint, const char *api_key, const char *payl
         af_error("cannot create temporary LLM payload");
         goto cleanup;
     }
-    payload_reference[0] = '@';
-    strcpy(payload_reference + 1, payload_path);
+    if (snprintf(payload_reference, sizeof(payload_reference), "@%s", payload_path) >= (int)sizeof(payload_reference)) {
+        af_error("temporary LLM payload path exceeds buffer");
+        goto cleanup;
+    }
     if (config_append_quoted(&config, "url", endpoint) != 0 ||
         af_buf_append(&config, fixed_config, sizeof(fixed_config) - 1) != 0 ||
         config_append_quoted(&config, "data-binary", payload_reference) != 0) {
@@ -267,9 +270,11 @@ static int transport(const char *endpoint, const char *api_key, const char *payl
         af_buf_init(&header);
         if (af_buf_printf(&header, "Authorization: Bearer %s", api_key) != 0 ||
             config_append_quoted(&config, "header", header.data) != 0) {
+            af_crypto_zero(header.data, header.len);
             af_buf_free(&header);
             goto cleanup;
         }
+        af_crypto_zero(header.data, header.len);
         af_buf_free(&header);
     }
     if (af_process_run(argv, config.data, config.len, ANALYSIS_RESPONSE_LIMIT, &process) != 0) {
@@ -289,6 +294,7 @@ cleanup:
         unlink(payload_path);
     }
     af_process_result_free(&process);
+    af_crypto_zero(config.data, config.len);
     af_buf_free(&config);
     return result;
 }

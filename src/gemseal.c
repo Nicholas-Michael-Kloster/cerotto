@@ -89,14 +89,16 @@ static char *temporary_pattern(const char *destination) {
         return NULL;
     }
     if (slash) {
-        memcpy(pattern, destination, directory_length + 1);
-        pattern[directory_length + 1] = '\0';
+        if (snprintf(pattern, length, "%.*s.%s.tmp.XXXXXX", (int)(directory_length + 1), destination, name) >= (int)length) {
+            free(pattern);
+            return NULL;
+        }
     } else {
-        strcpy(pattern, "./");
+        if (snprintf(pattern, length, "./.%s.tmp.XXXXXX", name) >= (int)length) {
+            free(pattern);
+            return NULL;
+        }
     }
-    strcat(pattern, ".");
-    strcat(pattern, name);
-    strcat(pattern, ".tmp.XXXXXX");
     return pattern;
 }
 

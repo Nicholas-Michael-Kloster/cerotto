@@ -1,4 +1,5 @@
 #include "guard.h"
+#include "crypto.h"
 #include "db.h"
 #include "forecast.h"
 #include "manifest.h"
@@ -519,8 +520,12 @@ int af_guard_run(const char *database_path, const char *case_id,
     if (!policy_reason && expected_count != actual_count) {
         policy_reason = "stale_case_event_count";
     }
-    if (!policy_reason && strcmp(forecast_hash, context_hash) != 0) {
-        policy_reason = "forecast_context_mismatch";
+    if (!policy_reason) {
+        size_t forecast_len = strlen(forecast_hash);
+        size_t context_len = strlen(context_hash);
+        if (forecast_len != context_len || !af_crypto_equal(forecast_hash, context_hash, context_len)) {
+            policy_reason = "forecast_context_mismatch";
+        }
     }
     if (!policy_reason) {
         executed = 1;

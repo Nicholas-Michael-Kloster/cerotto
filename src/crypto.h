@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 void af_crypto_zero(void *data, size_t length);
+int af_crypto_equal(const void *left, const void *right, size_t length);
 int af_crypto_random(void *data, size_t length);
 void af_hkdf_sha256(const unsigned char *key, size_t key_length,
                     const unsigned char *salt, size_t salt_length,

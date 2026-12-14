@@ -245,10 +245,20 @@ int af_vault_cleanup(const af_vault_options *options) {
     if (!cJSON_IsObject(release)) {
         goto cleanup;
     }
-    destination = cJSON_GetObjectItemCaseSensitive(release, "destination")->valuestring;
-    expected_hash = cJSON_GetObjectItemCaseSensitive(release, "content_sha256")->valuestring;
-    agent_session = cJSON_GetObjectItemCaseSensitive(release, "agent_session")->valuestring;
-    tool_call = cJSON_GetObjectItemCaseSensitive(release, "tool_call")->valuestring;
+    {
+        cJSON *dest_item = cJSON_GetObjectItemCaseSensitive(release, "destination");
+        cJSON *hash_item = cJSON_GetObjectItemCaseSensitive(release, "content_sha256");
+        cJSON *sess_item = cJSON_GetObjectItemCaseSensitive(release, "agent_session");
+        cJSON *tool_item = cJSON_GetObjectItemCaseSensitive(release, "tool_call");
+        if (!cJSON_IsString(dest_item) || !cJSON_IsString(hash_item)) {
+            af_error("release record is missing required destination or content_sha256");
+            goto cleanup;
+        }
+        destination = dest_item->valuestring;
+        expected_hash = hash_item->valuestring;
+        agent_session = cJSON_IsString(sess_item) ? sess_item->valuestring : NULL;
+        tool_call = cJSON_IsString(tool_item) ? tool_item->valuestring : NULL;
+    }
     configuration = cJSON_CreateObject();
     if (!configuration || !cJSON_AddStringToObject(configuration, "release_id", options->release_id) ||
         !cJSON_AddStringToObject(configuration, "destination", destination)) {
@@ -260,7 +270,10 @@ int af_vault_cleanup(const af_vault_options *options) {
         goto cleanup;
     }
     if (access(destination, F_OK) == 0) {
-        if (af_sha256_file(destination, actual_hash) != 0 || strcmp(actual_hash, expected_hash) != 0) {
+        size_t expected_len = strlen(expected_hash);
+        if (af_sha256_file(destination, actual_hash) != 0 ||
+            strlen(actual_hash) != expected_len ||
+            !af_crypto_equal(actual_hash, expected_hash, expected_len)) {
             cJSON *raw = cJSON_CreateObject();
             char boot_id[AF_VAULT_ID_SIZE];
             char vault_id[AF_VAULT_ID_SIZE];

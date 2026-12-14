@@ -62,7 +62,7 @@ void af_vault_session_id(char output[AF_VAULT_SESSION_SIZE]) {
     unsigned char random[16];
     int index;
     if (af_crypto_random(random, sizeof(random)) != 0) {
-        strcpy(output, "unknown");
+        snprintf(output, AF_VAULT_SESSION_SIZE, "unknown");
         return;
     }
     for (index = 0; index < 16; ++index) {
@@ -85,13 +85,13 @@ int af_vault_boot_id(char output[AF_VAULT_ID_SIZE]) {
     char buffer[65];
     ssize_t amount;
     if (descriptor < 0) {
-        strcpy(output, "unknown");
+        snprintf(output, AF_VAULT_ID_SIZE, "unknown");
         return -1;
     }
     amount = read(descriptor, buffer, sizeof(buffer) - 1);
     close(descriptor);
     if (amount <= 0) {
-        strcpy(output, "unknown");
+        snprintf(output, AF_VAULT_ID_SIZE, "unknown");
         return -1;
     }
     buffer[amount] = '\0';
@@ -99,10 +99,10 @@ int af_vault_boot_id(char output[AF_VAULT_ID_SIZE]) {
         buffer[amount - 1] = '\0';
     }
     if (strlen(buffer) > AF_VAULT_ID_SIZE - 1) {
-        strcpy(output, "unknown");
+        snprintf(output, AF_VAULT_ID_SIZE, "unknown");
         return -1;
     }
-    strcpy(output, buffer);
+    snprintf(output, AF_VAULT_ID_SIZE, "%s", buffer);
     return 0;
 }
 
@@ -299,10 +299,9 @@ int af_vault_init(const af_vault_options *options) {
         goto cleanup;
     }
     if (options->vault_id) {
-        if (strlen(options->vault_id) >= sizeof(vault_id)) {
+        if (snprintf(vault_id, sizeof(vault_id), "%s", options->vault_id) >= (int)sizeof(vault_id)) {
             goto cleanup;
         }
-        strcpy(vault_id, options->vault_id);
     } else if (af_vault_path_id(vault_path, vault_id) != 0) {
         goto cleanup;
     }

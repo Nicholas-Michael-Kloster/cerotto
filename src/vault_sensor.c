@@ -294,14 +294,15 @@ int af_vault_watch(const af_vault_options *options) {
         return 1;
     }
     if (options->vault_id) {
-        if (strlen(options->vault_id) >= sizeof(state.vault_id)) {
+        if (snprintf(state.vault_id, sizeof(state.vault_id), "%s", options->vault_id) >= (int)sizeof(state.vault_id)) {
             return 1;
         }
-        strcpy(state.vault_id, options->vault_id);
     } else if (af_vault_path_id(resolved, state.vault_id) != 0) {
         return 1;
     }
-    strcpy(state.vault_path, resolved);
+    if (snprintf(state.vault_path, sizeof(state.vault_path), "%s", resolved) >= (int)sizeof(state.vault_path)) {
+        return 1;
+    }
     af_vault_session_id(state.session);
     af_vault_boot_id(state.boot_id);
     state.fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
