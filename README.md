@@ -1,8 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/core-C11%20%2B%20GTK3-53A4C2?style=flat-square&labelColor=0E1012" alt="C11 and GTK3">
-  <img src="https://img.shields.io/badge/tests-68%20ASan%2BUBSan-E9E3D3?style=flat-square&labelColor=0E1012" alt="68 tests ASan+UBSan">
-  <img src="https://img.shields.io/badge/forensics-TSK%20%2B%20SQLite%20%2B%20inotify-53A4C2?style=flat-square&labelColor=0E1012" alt="TSK SQLite inotify">
-  <img src="https://img.shields.io/badge/runtime-100%25%20Offline%20C11-2E6E86?style=flat-square&labelColor=0E1012" alt="100% Offline C11">
+  <img src="https://komarev.com/ghpvc/?username=Ablation-Tool&color=grey" alt="Profile views">
 </p>
 
 # CEROTTO + GEM
