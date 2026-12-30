@@ -158,6 +158,19 @@ class CaseModel:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_CASE_EVENTS:
             raise ValueError("case event limit must be between 1 and 10000")
         self.limit = limit
+        self._cache_sig: tuple[int, int, int, int] | None = None
+        self._cache_snapshot: CaseSnapshot | None = None
+
+    def _db_signature(self) -> tuple[int, int, int, int] | None:
+        try:
+            st = self.database.stat()
+            wal = Path(str(self.database) + "-wal")
+            if wal.exists():
+                wst = wal.stat()
+                return (st.st_mtime_ns, st.st_size, wst.st_mtime_ns, wst.st_size)
+            return (st.st_mtime_ns, st.st_size, 0, 0)
+        except OSError:
+            return None
 
     def _connect(self) -> sqlite3.Connection:
         if not self.database.is_file():
@@ -166,9 +179,15 @@ class CaseModel:
         connection = sqlite3.connect(uri, uri=True, timeout=5)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA query_only=ON")
+        connection.execute("PRAGMA cache_size=-8192")
+        connection.execute("PRAGMA mmap_size=33554432")
+        connection.execute("PRAGMA temp_store=MEMORY")
         return connection
 
     def load(self) -> CaseSnapshot:
+        sig = self._db_signature()
+        if sig is not None and sig == self._cache_sig and self._cache_snapshot is not None:
+            return self._cache_snapshot
         with closing(self._connect()) as connection:
             if not connection.execute("SELECT 1 FROM cases WHERE id=?", (self.case_id,)).fetchone():
                 raise CaseModelError(f"case not found: {self.case_id}")
@@ -203,4 +222,8 @@ class CaseModel:
             source_id=row["id"], kind=row["kind"], origin_path=row["origin_path"],
             sha256=row["sha256"], status=row["status"],
         ) for row in source_rows)
-        return CaseSnapshot(self.case_id, self.conversation_id, tuple(events), sources)
+        snapshot = CaseSnapshot(self.case_id, self.conversation_id, tuple(events), sources)
+        if sig is not None:
+            self._cache_sig = sig
+            self._cache_snapshot = snapshot
+        return snapshot
