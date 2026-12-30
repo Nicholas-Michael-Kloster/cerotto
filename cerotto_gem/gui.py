@@ -31,6 +31,7 @@ class CerottoGemWindow(Gtk.ApplicationWindow):
         self.workspace = workspace or model.database.parent
         self.snapshot = None
         self.events = {}
+        self._search_cache: dict[str, str] = {}
         self.closed = False
         self.busy = False
         self.agent = None
@@ -131,6 +132,13 @@ class CerottoGemWindow(Gtk.ApplicationWindow):
             selected = self.selected_event_id()
             self.snapshot = self.model.load()
             self.events = {event.event_id: event for event in self.snapshot.events}
+            self._search_cache = {
+                event.event_id: " ".join((
+                    event.event_id, event.label, event.event_type, event.host_id,
+                    event.tool_call_id, json.dumps(event.details, ensure_ascii=False),
+                )).casefold()
+                for event in self.snapshot.events
+            }
             self.vault_view.set_events(self.snapshot.events)
             self.populate_tree(selected)
             counts = {}
@@ -157,35 +165,41 @@ class CerottoGemWindow(Gtk.ApplicationWindow):
     def populate_tree(self, selected: str | None = None) -> None:
         if self.snapshot is None:
             return
-        self.store.clear()
         query = self.search.get_text().strip().casefold()
-        root = self.store.append(None, [
-            f"{self.snapshot.case_id} / {self.snapshot.conversation_id}",
-            "case", "active", "", "", "",
-        ])
-        chains = {}
-        ungrouped = []
-        for event in self.snapshot.events:
-            if event.tool_call_id:
-                chains.setdefault(event.tool_call_id, []).append(event)
-            else:
-                ungrouped.append(event)
-        for action_id, events in sorted(chains.items(), key=lambda item: min(event.observed_at for event in item[1])):
-            matching = [event for event in events if self.matches(event, query)]
-            if query and not matching and query not in action_id.casefold():
-                continue
-            first = min(event.observed_at for event in events)
-            group = self.store.append(root, [
-                f"Action {action_id}", "guard_chain", self._chain_status(events),
-                events[0].host_id, first[5:16].replace("T", " "), "",
+        self.tree.set_model(None)
+        try:
+            self.store.clear()
+            root = self.store.append(None, [
+                f"{self.snapshot.case_id} / {self.snapshot.conversation_id}",
+                "case", "active", "", "", "",
             ])
-            for event in events:
-                if query and not self.matches(event, query) and query not in action_id.casefold():
-                    continue
-                self.store.append(group, self.row(event))
-        for event in ungrouped:
-            if self.matches(event, query):
-                self.store.append(root, self.row(event))
+            chains = {}
+            ungrouped = []
+            for event in self.snapshot.events:
+                if event.tool_call_id:
+                    chains.setdefault(event.tool_call_id, []).append(event)
+                else:
+                    ungrouped.append(event)
+            for action_id, events in sorted(chains.items(), key=lambda item: min(event.observed_at for event in item[1])):
+                action_matches = bool(query) and (query in action_id.casefold())
+                if query and not action_matches:
+                    matching = [event for event in events if self.matches(event, query)]
+                    if not matching:
+                        continue
+                else:
+                    matching = events
+                first = min(event.observed_at for event in events)
+                group = self.store.append(root, [
+                    f"Action {action_id}", "guard_chain", self._chain_status(events),
+                    events[0].host_id, first[5:16].replace("T", " "), "",
+                ])
+                for event in matching:
+                    self.store.append(group, self.row(event))
+            for event in ungrouped:
+                if not query or self.matches(event, query):
+                    self.store.append(root, self.row(event))
+        finally:
+            self.tree.set_model(self.store)
         self.tree.expand_all()
         if not self.restore_selection(selected):
             self.select_first_forecast()
@@ -198,13 +212,15 @@ class CerottoGemWindow(Gtk.ApplicationWindow):
             event.observed_at[5:16].replace("T", " "), event.event_id,
         ]
 
-    @staticmethod
-    def matches(event: CaseEvent, query: str) -> bool:
+    def matches(self, event: CaseEvent, query: str) -> bool:
         if not query:
             return True
-        text = " ".join((event.event_id, event.label, event.event_type, event.host_id,
-                         event.tool_call_id, json.dumps(event.details, ensure_ascii=False))).casefold()
-        return query in text
+        cached = self._search_cache.get(event.event_id)
+        if cached is None:
+            cached = " ".join((event.event_id, event.label, event.event_type, event.host_id,
+                               event.tool_call_id, json.dumps(event.details, ensure_ascii=False))).casefold()
+            self._search_cache[event.event_id] = cached
+        return query in cached
 
     def update_status_filter(self, query: str) -> None:
         if query and self.snapshot is not None:
